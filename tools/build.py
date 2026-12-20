@@ -98,6 +98,18 @@ def main():
         t, lim, n0, n1 = layout(squeeze(src_ko), ja[rid], floor)
         text[rid] = t
         if n1 > n0 + 2 and not r.startswith('E'): warn.append((rid, n0, n1))
+    # ②-2 차 이름 목록(STR2 0x1036000, 반각 가타카나 230개) — data/carname_ko.tsv 낱말 사전으로 한글(12-21 실기 «ｶﾌﾟﾁｰﾉ»)
+    CAR = 0x1036000; CAR_END = 0x1037000
+    s2o = open(os.path.join(ROOT, 'work', 'disc', 'STR2.BIN'), 'rb').read()
+    ncar = struct.unpack_from('<I', s2o, CAR)[0]; coff = struct.unpack_from('<%dI' % ncar, s2o, CAR + 4)
+    cdict = sorted(load_tsv(os.path.join(ROOT, 'data', 'carname_ko.tsv')).items(), key=lambda x: -len(x[0]))
+    cars = []
+    for o in coff:
+        t = s2o[CAR + o:s2o.index(b'@e', CAR + o)].decode('cp932')
+        for k, v in cdict: t = t.replace(k, v)
+        assert not re.search('[\uff66-\uff9f]', t.replace('･', '')), ('사전에 없는 가타카나', t)
+        cars.append(t)
+    text['_cars'] = '@n'.join(cars)                                    # 음절 셈용
     # ③ 음절 → 칸
     cnt = collections.Counter(ch for t in set(text.values()) for ch in t if '\uac00' <= ch <= '\ud7a3')
     S = kfont.slots()
@@ -132,6 +144,18 @@ def main():
         assert need <= end, ('MTXT 넘침', bi, need - end)
         for i, (idn, o) in enumerate(ents): struct.pack_into('<II', str2, p + 8 + 8 * i, idn, o)
         str2[ds:end] = pool + bytes(end - need)
+    # ④-1b 차 이름 목록 다시 씀(같은 이름 한 번만)
+    pool = bytearray(); seen = {}; offs = []
+    hdr = 4 + 4 * ncar
+    for t in cars:
+        data = enc(t) + b'@e'
+        if data not in seen: seen[data] = hdr + len(pool); pool += data + b'\0'
+        offs.append(seen[data])
+    need = CAR + hdr + len(pool)
+    print('차 이름: %d개 · 글 %d B · 여유 %d B' % (ncar, len(pool), CAR_END - need))
+    assert need <= CAR_END, ('차 이름 넘침', need - CAR_END)
+    struct.pack_into('<I%dI' % ncar, str2, CAR, ncar, *offs)
+    str2[CAR + hdr:CAR_END] = pool + bytes(CAR_END - need)
     # ④-2 글꼴 장
     assign = {(x[2], x[3]): ch for ch, x in cmap.items()}
     for pg, buf in kfont.build_pages(assign, bytes(str2)).items():
