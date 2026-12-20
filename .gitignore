@@ -1,0 +1,6 @@
+work/
+dist/
+data/
+my files/
+__pycache__/
+*.pyc
