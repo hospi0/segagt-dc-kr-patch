@@ -20,10 +20,13 @@ PUNCT = '.,!?:;'
 
 
 def width(s):
-    w = 0.0
+    """화면 폭(화소) — 전각·한글 17, 반각 공백 9, 그 밖 반각 11(12-21 실기 스샷: 한글 ≈17, 공백 ≈8~9, «SA»«1ST» ≈11)"""
+    w = 0
     for ch in s:
         o = ord(ch)
-        w += 1.0 if (o > 0xFF and not 0xFF61 <= o <= 0xFF9F) else 0.5
+        if o > 0xFF and not 0xFF61 <= o <= 0xFF9F: w += 17
+        elif ch == ' ': w += 9
+        else: w += 11
     return w
 
 
@@ -50,7 +53,8 @@ def wrap_line(line, lim):
 
 def layout(ko, ja, floor):
     jl = ja.replace('@e', '').split('@n')
-    lim = max(max(width(l) for l in jl), floor)
+    lim = max(width(l) for l in jl)
+    if floor: lim = min(lim, floor)                                    # floor 자리 = 상자 최대 폭(화소)
     body = ko[:-2] if ko.endswith('@e') else ko; end = '@e' if ko.endswith('@e') else ''
     lines = []
     for ln in body.split('@n'):
@@ -88,7 +92,7 @@ def main():
         r = rep[rid]
         src_ko = kx.get(rid) or ko.get(r)
         if not src_ko: continue
-        floor = 15 if r.startswith('M0') else 0
+        floor = 244 if r.startswith('M0') else 0                       # 12-21 실측: 설명 창 글 시작 x≈380, 창 끝 ≈626 → 쓸 폭 246화소(한글 14.5칸), 원문 최대 줄과 이것 중 작은 쪽
         if rid.startswith('E_') and '@n' not in ja[rid]:              # 한 줄 문구(실행 파일)는 꺾지 않음 — 원문에 줄바꿈 없음
             t = squeeze(src_ko); text[rid] = t; continue
         t, lim, n0, n1 = layout(squeeze(src_ko), ja[rid], floor)

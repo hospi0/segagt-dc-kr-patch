@@ -25,6 +25,7 @@ def mtxt_blocks(d):
 
 
 EXE_LO, EXE_HI = 0xCA3C8, 0xCE8B8
+EXE_FORCE = {0xCC7C8}                                     # 앞이 포인터 표라 «NUL 뒤» 조건에 걸리는 진짜 문구(« 取得ライセンス», 12-21 실기 «캠得»)
 EXE_SHORT = {0xCA3C8, 0xCC730, 0xCCBB4, 0xCD05C}          # 한자만 두 글자인 진짜 문구(車名·現在) — 거름에서 빠지는 것
 EXE_SKIP = {0xCDE93, 0xCDEC5, 0xCDED5, 0xCDEE5, 0xCDF63, 0xCE093, 0xCE216, 0xCE293,   # 표 잡음
             0xCE828, 0xCE838, 0xCE858}                                              # 비주얼 메모리 파일 이름(BIOS 가 찍음 — 그대로)
@@ -35,7 +36,7 @@ def exe_strings(d):
     out = []
     for m in re.finditer(rb'(?:[\x81-\x9f\xe0-\xea][\x40-\xfc]|[\x20-\x7e\xa1-\xdf])+\x00', d[EXE_LO:EXE_HI]):
         a = EXE_LO + m.start(); s = m.group()[:-1]
-        if a > EXE_LO and d[a - 1] != 0: continue                         # 문자열 중간부터 잡힌 것
+        if a > EXE_LO and d[a - 1] != 0 and a not in EXE_FORCE: continue                         # 문자열 중간부터 잡힌 것
         try: t = s.decode('cp932')
         except UnicodeDecodeError: continue
         if not JP.search(t) or a in EXE_SKIP: continue
